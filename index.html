@@ -123,6 +123,7 @@ body{margin:0;min-height:100vh} img{max-width:100%} [hidden]{display:none!import
     <input id="ara" type="search" placeholder="Üye ara: ad veya telefon" aria-label="Üye ara">
     <button class="pri" data-act="yeni">+ Yeni üye</button>
     <button class="dayb" data-act="gunlukModal">+ Günlük giriş</button>
+    <button data-act="kur" id="kurBtn">Uygulamayı yükle</button>
   </header>
   <div id="banner"></div>
   <nav id="nav"></nav>
@@ -1141,6 +1142,38 @@ async function saveFile(filename, data) {
   toast(filename + ' indiriliyor.');
   return true;
 }
+
+/* ---------- uygulama olarak yükleme ---------- */
+let installPrompt = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const kurBtn = $('#kurBtn');
+kurBtn.hidden = standalone();
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; kurBtn.classList.add('pri'); });
+window.addEventListener('appinstalled', () => { installPrompt = null; kurBtn.hidden = true; toast('Uygulama yüklendi.'); });
+async function installHelp() {
+  const ua = navigator.userAgent;
+  const ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  const secure = location.protocol === 'https:' || location.hostname === 'localhost';
+  const steps = ios ? ['Adresi Safari’de açın.', 'Paylaş düğmesine dokunun.', '“Ana Ekrana Ekle” seçeneğine dokunun.']
+    : android ? ['Adresi Chrome uygulamasında açın. WhatsApp, Instagram veya Google uygulamasının içinde açıldıysa menüden “Chrome’da aç” deyin.', 'Sağ üstteki ⋮ menüsüne dokunun.', '“Uygulamayı yükle” veya “Ana ekrana ekle” seçeneğine dokunun, çıkan pencerede “Yükle” deyin. Seçenek görünmüyorsa menüyü aşağı kaydırın.', 'Gizli sekme kullanmayın.']
+    : ['Adresi Google Chrome veya Microsoft Edge ile açın (Firefox yükleyemez).', 'Adres çubuğunun sağında yükleme simgesi varsa ona tıklayın.', 'Chrome: ⋮ → “Yayınla, kaydet ve paylaş” → “Sayfayı uygulama olarak yükle”.', 'Edge: ⋯ → “Uygulamalar” → “Bu siteyi uygulama olarak yükle”.', 'Uygulama zaten yüklüyse Başlat menüsünde “Salon Üye Takibi” diye arayın.'];
+  const o = openModal(modalHead('Uygulamayı yükleme') +
+    (secure ? '' : '<p class="note bad">Dosyayı doğrudan açtınız. Yükleme yalnızca GitHub Pages adresinde (https://…github.io/…) çalışır.</p>') +
+    '<div id="kurKontrol"></div><ol style="margin:0;padding-left:20px">' + steps.map(x => `<li>${x}</li>`).join('') + '</ol>', true);
+  if (!secure) return;
+  const missing = [];
+  for (const f of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'sw.js']) {
+    try { if (!(await fetch(f, {cache: 'no-store'})).ok) missing.push(f); } catch (e) { missing.push(f); }
+  }
+  const box = $('#kurKontrol', o);
+  if (missing.length) box.innerHTML = `<p class="note bad">Depoda şu dosyalar bulunamadı: <b>${missing.map(esc).join(', ')}</b>. Bunları index.html ile aynı yere yükleyin (internet yoksa bu uyarıyı dikkate almayın).</p>`;
+}
+actions.kur = async () => {
+  if (!installPrompt) return installHelp();
+  const p = installPrompt; installPrompt = null; kurBtn.classList.remove('pri');
+  p.prompt(); await p.userChoice;
+};
 
 /* ---------- açılış ---------- */
 async function boot() {
